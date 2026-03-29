@@ -11,6 +11,8 @@ from flask import (
 )
 
 from .differ import compute_diff
+from .kdbx_differ import compare_databases
+from .kdbx_resolver import merge_databases
 from .resolver import keep_conflict, keep_original, resolve_hunks
 from .scanner import count_siblings, find_conflict_by_id, scan_folder
 
@@ -160,5 +162,92 @@ def do_merge(conflict_id):
         flash(f"Merged: {conflict.display_name}", "success")
     except (ValueError, OSError) as e:
         flash(f"Error: {e}", "error")
+
+    return redirect(url_for("main.index"))
+
+
+# === KeePass KDBX routes ===
+
+
+@bp.route("/resolve-kdbx/<conflict_id>")
+def resolve_kdbx(conflict_id):
+    """Show password prompt for KDBX conflict resolution."""
+    folder = current_app.config["SCR_FOLDER"]
+    conflict = find_conflict_by_id(folder, conflict_id)
+    if conflict is None:
+        flash("Conflict not found.", "warning")
+        return redirect(url_for("main.index"))
+    if not conflict.is_kdbx:
+        flash("Not a KeePass database file.", "warning")
+        return redirect(url_for("main.index"))
+
+    return render_template("resolve_kdbx_unlock.html", conflict=conflict)
+
+
+@bp.route("/resolve-kdbx/<conflict_id>/unlock", methods=["POST"])
+def resolve_kdbx_unlock(conflict_id):
+    """Decrypt both KDBX databases and show entry-level diff."""
+    folder = current_app.config["SCR_FOLDER"]
+    conflict = find_conflict_by_id(folder, conflict_id)
+    if conflict is None:
+        flash("Conflict not found.", "warning")
+        return redirect(url_for("main.index"))
+
+    password = request.form.get("password", "")
+    if not password:
+        flash("Password is required.", "error")
+        return redirect(url_for("main.resolve_kdbx", conflict_id=conflict_id))
+
+    try:
+        diff = compare_databases(
+            conflict.original_path, conflict.conflict_path, password
+        )
+    except Exception as e:
+        flash(f"Failed to unlock databases: {e}", "error")
+        return redirect(url_for("main.resolve_kdbx", conflict_id=conflict_id))
+
+    all_conflicts = scan_folder(folder)
+    sibling_count = count_siblings(all_conflicts, conflict)
+
+    return render_template(
+        "resolve_kdbx.html",
+        conflict=conflict,
+        diff=diff,
+        sibling_count=sibling_count,
+    )
+
+
+@bp.route("/resolve-kdbx/<conflict_id>/merge", methods=["POST"])
+def resolve_kdbx_merge(conflict_id):
+    """Apply KDBX merge choices."""
+    folder = current_app.config["SCR_FOLDER"]
+    conflict = find_conflict_by_id(folder, conflict_id)
+    if conflict is None:
+        flash("Conflict not found.", "warning")
+        return redirect(url_for("main.index"))
+
+    password = request.form.get("password", "")
+    if not password:
+        flash("Password is required to apply merge.", "error")
+        return redirect(url_for("main.resolve_kdbx", conflict_id=conflict_id))
+
+    # Parse choices: entry_<uuid>=original|conflict|add|delete|keep|skip
+    choices = {}
+    for key, value in request.form.items():
+        if key.startswith("entry_"):
+            uuid_str = key[len("entry_"):]
+            if value in ("original", "conflict", "add", "delete", "keep", "skip"):
+                choices[uuid_str] = value
+
+    try:
+        merge_databases(
+            conflict.original_path,
+            conflict.conflict_path,
+            password,
+            choices,
+        )
+        flash(f"Merged KeePass database: {conflict.display_name}", "success")
+    except Exception as e:
+        flash(f"Merge failed: {e}", "error")
 
     return redirect(url_for("main.index"))

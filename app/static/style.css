@@ -243,6 +243,11 @@ footer {
     color: var(--warning);
 }
 
+.badge-kdbx {
+    background: rgba(74, 158, 255, 0.15);
+    color: var(--primary);
+}
+
 .badge-warning {
     background: var(--diff-modified-bg);
     color: var(--warning);
@@ -463,6 +468,166 @@ footer {
     color: var(--text-muted);
     margin-bottom: 1rem;
     font-size: 0.9rem;
+}
+
+/* === KeePass KDBX === */
+.kdbx-unlock-form {
+    background: var(--bg-surface);
+    padding: 2rem;
+    border-radius: var(--radius);
+    max-width: 500px;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.form-input {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.form-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.kdbx-summary {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    background: var(--bg-surface);
+    border-radius: var(--radius);
+}
+
+.kdbx-stat {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.kdbx-stat-modified { color: var(--warning); }
+.kdbx-stat-added { color: var(--success); }
+.kdbx-stat-removed { color: var(--error); }
+.kdbx-stat-unchanged { color: var(--text-muted); }
+
+.kdbx-section-header {
+    font-size: 1.1rem;
+    margin: 1.5rem 0 0.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.kdbx-entry {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.kdbx-entry-modified { border-left: 3px solid var(--warning); }
+.kdbx-entry-added { border-left: 3px solid var(--success); }
+.kdbx-entry-removed { border-left: 3px solid var(--error); }
+
+.kdbx-entry-header {
+    padding: 0.75rem 1rem;
+    background: var(--bg-hover);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.kdbx-entry-title {
+    font-weight: 600;
+    font-family: var(--font-mono);
+}
+
+.kdbx-field-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.kdbx-field-table th,
+.kdbx-field-table td {
+    padding: 0.4rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+}
+
+.kdbx-field-table th {
+    background: var(--bg-hover);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+}
+
+.kdbx-field-name {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    width: 120px;
+}
+
+.kdbx-field-original {
+    background: rgba(231, 76, 60, 0.08);
+}
+
+.kdbx-field-conflict {
+    background: rgba(46, 204, 113, 0.08);
+}
+
+.kdbx-mtime-row td {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.kdbx-entry-choices {
+    padding: 0.75rem 1rem;
+    display: flex;
+    gap: 1.5rem;
+    background: var(--bg-hover);
+}
+
+.kdbx-password {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.kdbx-password-mask {
+    color: var(--text-muted);
+    letter-spacing: 2px;
+}
+
+.kdbx-toggle-pw {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.4rem;
+}
+
+.kdbx-merge-submit {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    max-width: 500px;
 }
 
 /* === Responsive === */

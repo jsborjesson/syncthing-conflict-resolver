@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}Resolve KeePass: {{ conflict.display_name }} - Syncthing Conflict Resolver{% endblock %}
+
+{% block content %}
+<div class="resolve-header">
+    <h2>Resolve KeePass: {{ conflict.display_name }}</h2>
+    <p class="resolve-meta">
+        Directory: <code>{{ conflict.display_dir }}</code> |
+        Conflict from device <code>{{ conflict.device_id }}</code>
+        {% if conflict.conflict_date %}
+        on {{ conflict.conflict_date.strftime('%Y-%m-%d %H:%M:%S') }}
+        {% endif %}
+    </p>
+</div>
+
+{% if sibling_count > 1 %}
+<div class="flash flash-warning">
+    This file has <strong>{{ sibling_count }} conflicts</strong>. Resolve them one at a time, newest first.
+</div>
+{% endif %}
+
+<div class="kdbx-summary">
+    <span class="kdbx-stat kdbx-stat-modified">{{ diff.modified|length }} modified</span>
+    <span class="kdbx-stat kdbx-stat-added">{{ diff.added|length }} added</span>
+    <span class="kdbx-stat kdbx-stat-removed">{{ diff.removed|length }} removed</span>
+    <span class="kdbx-stat kdbx-stat-unchanged">{{ diff.unchanged }} unchanged</span>
+</div>
+
+{% if not diff.modified and not diff.added and not diff.removed %}
+<div class="empty-state">
+    <p>Both databases have identical entries. You can safely delete the conflict file.</p>
+    <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=conflict.id) }}">
+        <button type="submit" class="btn btn-primary">Delete Conflict File</button>
+    </form>
+</div>
+{% else %}
+
+<form method="post" action="{{ url_for('main.resolve_kdbx_merge', conflict_id=conflict.id) }}" id="kdbx-merge-form">
+
+    {% if diff.modified %}
+    <h3 class="kdbx-section-header">Modified Entries</h3>
+    {% for mod in diff.modified %}
+    <div class="kdbx-entry kdbx-entry-modified">
+        <div class="kdbx-entry-header">
+            <span class="kdbx-entry-title">{{ mod.original.group_path }}/{{ mod.original.title }}</span>
+            {% if mod.conflict.mtime and mod.original.mtime %}
+            {% if mod.conflict.mtime > mod.original.mtime %}
+            <span class="badge badge-text">conflict is newer</span>
+            {% elif mod.original.mtime > mod.conflict.mtime %}
+            <span class="badge badge-warning">original is newer</span>
+            {% endif %}
+            {% endif %}
+        </div>
+        <table class="kdbx-field-table">
+            <thead>
+                <tr>
+                    <th>Field</th>
+                    <th>Original</th>
+                    <th>Conflict</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for field in mod.changed_fields %}
+                <tr>
+                    <td class="kdbx-field-name">{{ field }}</td>
+                    <td class="kdbx-field-original">
+                        {% if field == 'password' %}
+                        <span class="kdbx-password" data-password="{{ mod.original[field]|e }}">
+                            <span class="kdbx-password-mask">••••••</span>
+                            <span class="kdbx-password-plain" hidden>{{ mod.original[field] }}</span>
+                            <button type="button" class="btn btn-sm kdbx-toggle-pw" onclick="togglePassword(this)">show</button>
+                        </span>
+                        {% else %}
+                        {{ mod.original[field] }}
+                        {% endif %}
+                    </td>
+                    <td class="kdbx-field-conflict">
+                        {% if field == 'password' %}
+                        <span class="kdbx-password" data-password="{{ mod.conflict[field]|e }}">
+                            <span class="kdbx-password-mask">••••••</span>
+                            <span class="kdbx-password-plain" hidden>{{ mod.conflict[field] }}</span>
+                            <button type="button" class="btn btn-sm kdbx-toggle-pw" onclick="togglePassword(this)">show</button>
+                        </span>
+                        {% else %}
+                        {{ mod.conflict[field] }}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                <tr class="kdbx-mtime-row">
+                    <td class="kdbx-field-name">modified</td>
+                    <td>{{ mod.original.mtime.strftime('%Y-%m-%d %H:%M:%S') if mod.original.mtime else 'unknown' }}</td>
+                    <td>{{ mod.conflict.mtime.strftime('%Y-%m-%d %H:%M:%S') if mod.conflict.mtime else 'unknown' }}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="kdbx-entry-choices">
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ mod.uuid }}" value="original"
+                    {% if mod.original.mtime and mod.conflict.mtime and mod.original.mtime >= mod.conflict.mtime %}checked{% endif %}>
+                Keep Original
+            </label>
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ mod.uuid }}" value="conflict"
+                    {% if mod.conflict.mtime and mod.original.mtime and mod.conflict.mtime > mod.original.mtime %}checked{% endif %}>
+                Keep Conflict{% if mod.conflict.mtime and mod.original.mtime and mod.conflict.mtime > mod.original.mtime %} (newer){% endif %}
+            </label>
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if diff.added %}
+    <h3 class="kdbx-section-header">Added in Conflict</h3>
+    {% for entry in diff.added %}
+    <div class="kdbx-entry kdbx-entry-added">
+        <div class="kdbx-entry-header">
+            <span class="kdbx-entry-title">{{ entry.group_path }}/{{ entry.title }}</span>
+        </div>
+        <table class="kdbx-field-table kdbx-field-table-single">
+            <tbody>
+                <tr><td class="kdbx-field-name">username</td><td>{{ entry.username }}</td></tr>
+                <tr><td class="kdbx-field-name">url</td><td>{{ entry.url }}</td></tr>
+                <tr>
+                    <td class="kdbx-field-name">password</td>
+                    <td>
+                        <span class="kdbx-password">
+                            <span class="kdbx-password-mask">••••••</span>
+                            <span class="kdbx-password-plain" hidden>{{ entry.password }}</span>
+                            <button type="button" class="btn btn-sm kdbx-toggle-pw" onclick="togglePassword(this)">show</button>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="kdbx-entry-choices">
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ entry.uuid }}" value="add" checked>
+                Add to Database
+            </label>
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ entry.uuid }}" value="skip">
+                Skip
+            </label>
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if diff.removed %}
+    <h3 class="kdbx-section-header">Removed in Conflict</h3>
+    {% for entry in diff.removed %}
+    <div class="kdbx-entry kdbx-entry-removed">
+        <div class="kdbx-entry-header">
+            <span class="kdbx-entry-title">{{ entry.group_path }}/{{ entry.title }}</span>
+        </div>
+        <table class="kdbx-field-table kdbx-field-table-single">
+            <tbody>
+                <tr><td class="kdbx-field-name">username</td><td>{{ entry.username }}</td></tr>
+                <tr><td class="kdbx-field-name">url</td><td>{{ entry.url }}</td></tr>
+            </tbody>
+        </table>
+        <div class="kdbx-entry-choices">
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ entry.uuid }}" value="keep" checked>
+                Keep in Database
+            </label>
+            <label class="hunk-choice">
+                <input type="radio" name="entry_{{ entry.uuid }}" value="delete">
+                Delete
+            </label>
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <div class="kdbx-merge-submit">
+        <div class="form-group">
+            <label for="merge-password">Re-enter master password to apply merge</label>
+            <input type="password" id="merge-password" name="password" required class="form-input">
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-lg">Apply Merge</button>
+            <a href="{{ url_for('main.index') }}" class="btn btn-outline btn-lg">Cancel</a>
+        </div>
+    </div>
+</form>
+{% endif %}
+
+<script>
+function togglePassword(btn) {
+    var container = btn.closest('.kdbx-password');
+    var mask = container.querySelector('.kdbx-password-mask');
+    var plain = container.querySelector('.kdbx-password-plain');
+    if (plain.hidden) {
+        plain.hidden = false;
+        mask.hidden = true;
+        btn.textContent = 'hide';
+    } else {
+        plain.hidden = true;
+        mask.hidden = false;
+        btn.textContent = 'show';
+    }
+}
+</script>
+{% endblock %}

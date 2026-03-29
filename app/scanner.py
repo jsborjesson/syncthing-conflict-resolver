@@ -89,6 +89,10 @@ class ConflictInfo:
         d = os.path.dirname(self.relative_original)
         return d if d else "."
 
+    @property
+    def is_kdbx(self) -> bool:
+        return self.relative_original.lower().endswith(".kdbx")
+
 
 def scan_folder(root_folder: str) -> list[ConflictInfo]:
     """Recursively scan root_folder for Syncthing conflict files.

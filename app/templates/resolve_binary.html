@@ -15,8 +15,18 @@
 </div>
 
 <div class="binary-info">
+    {% if conflict.is_kdbx %}
+    <p>This is a KeePass database. You can compare entries between the two versions.</p>
+    <p>
+        <a href="{{ url_for('main.resolve_kdbx', conflict_id=conflict.id) }}" class="btn btn-primary btn-lg">
+            Resolve Entries
+        </a>
+    </p>
+    <p class="resolve-meta">Or choose which version to keep wholesale:</p>
+    {% else %}
     <p>This is a binary file. Side-by-side text diff is not available.</p>
     <p>Choose which version to keep:</p>
+    {% endif %}
 </div>
 
 <div class="binary-actions">

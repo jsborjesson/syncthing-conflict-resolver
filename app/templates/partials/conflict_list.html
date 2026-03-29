@@ -24,7 +24,9 @@
             <td>{{ c.conflict_date.strftime('%Y-%m-%d %H:%M:%S') if c.conflict_date else 'Unknown' }}</td>
             <td><code>{{ c.device_id }}</code></td>
             <td>
-                {% if c.is_text %}
+                {% if c.is_kdbx %}
+                <span class="badge badge-kdbx">KeePass</span>
+                {% elif c.is_text %}
                 <span class="badge badge-text">Text</span>
                 {% else %}
                 <span class="badge badge-binary">Binary</span>
@@ -32,7 +34,9 @@
             </td>
             <td>{{ "%.1f KB"|format(c.file_size / 1024) }}</td>
             <td class="actions">
-                {% if c.is_text and c.original_exists %}
+                {% if c.is_kdbx and c.original_exists %}
+                <a href="{{ url_for('main.resolve_kdbx', conflict_id=c.id) }}" class="btn btn-primary btn-sm">Resolve Entries</a>
+                {% elif c.is_text and c.original_exists %}
                 <a href="{{ url_for('main.resolve', conflict_id=c.id) }}" class="btn btn-primary btn-sm">Resolve</a>
                 {% endif %}
                 <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=c.id) }}" class="inline-form">

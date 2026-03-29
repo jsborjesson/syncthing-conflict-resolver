@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Unlock: {{ conflict.display_name }} - Syncthing Conflict Resolver{% endblock %}
+
+{% block content %}
+<div class="resolve-header">
+    <h2>Resolve KeePass: {{ conflict.display_name }}</h2>
+    <p class="resolve-meta">
+        Directory: <code>{{ conflict.display_dir }}</code> |
+        Conflict from device <code>{{ conflict.device_id }}</code>
+        {% if conflict.conflict_date %}
+        on {{ conflict.conflict_date.strftime('%Y-%m-%d %H:%M:%S') }}
+        {% endif %}
+    </p>
+</div>
+
+<div class="kdbx-unlock-form">
+    <p>Enter the master password to unlock both databases and compare entries.</p>
+    <form method="post" action="{{ url_for('main.resolve_kdbx_unlock', conflict_id=conflict.id) }}">
+        <div class="form-group">
+            <label for="password">Master Password</label>
+            <input type="password" id="password" name="password" required autofocus class="form-input">
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Unlock &amp; Compare</button>
+            <a href="{{ url_for('main.index') }}" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
