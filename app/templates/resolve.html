@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Resolve: {{ conflict.display_name }} - Syncthing Conflict Resolver{% endblock %}
+
+{% block content %}
+<div class="resolve-header">
+    <h2>Resolve: {{ conflict.display_name }}</h2>
+    <p class="resolve-meta">
+        Directory: <code>{{ conflict.display_dir }}</code> |
+        Conflict from device <code>{{ conflict.device_id }}</code>
+        {% if conflict.conflict_date %}
+        on {{ conflict.conflict_date.strftime('%Y-%m-%d %H:%M:%S') }}
+        {% endif %}
+    </p>
+</div>
+
+<div class="resolve-quick-actions">
+    <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=conflict.id) }}" class="inline-form">
+        <button type="submit" class="btn btn-secondary">Keep Entire Original</button>
+    </form>
+    <form method="post" action="{{ url_for('main.do_keep_conflict', conflict_id=conflict.id) }}" class="inline-form">
+        <button type="submit" class="btn btn-secondary">Keep Entire Conflict</button>
+    </form>
+    <button type="button" class="btn btn-outline" onclick="selectAll('original')">Select All Original</button>
+    <button type="button" class="btn btn-outline" onclick="selectAll('conflict')">Select All Conflict</button>
+</div>
+
+<form method="post" action="{{ url_for('main.do_merge', conflict_id=conflict.id) }}" id="merge-form">
+    <div class="diff-container">
+        <div class="diff-header-row">
+            <div class="diff-col-header">Original (current file)</div>
+            <div class="diff-col-header">Conflict (from other device)</div>
+        </div>
+
+        {% for hunk in hunks %}
+        <div class="diff-hunk {% if hunk.type != 'equal' %}diff-hunk-changed{% endif %}" data-hunk-index="{{ hunk.index }}">
+            {% if hunk.type != 'equal' %}
+            <div class="hunk-controls">
+                <label class="hunk-choice">
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="original" checked>
+                    Keep Original
+                </label>
+                <label class="hunk-choice">
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="conflict">
+                    Keep Conflict
+                </label>
+                <label class="hunk-choice">
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="both">
+                    Keep Both
+                </label>
+            </div>
+            {% endif %}
+
+            <div class="diff-row">
+                <div class="diff-col diff-col-original">
+                    {% for line in hunk.original_lines %}
+                    <div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}">
+                        <span class="line-content">{{ line }}</span>
+                    </div>
+                    {% endfor %}
+                    {% if hunk.type == 'insert' %}
+                    <div class="diff-line diff-empty">
+                        <span class="line-content">&nbsp;</span>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="diff-col diff-col-conflict">
+                    {% for line in hunk.conflict_lines %}
+                    <div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}">
+                        <span class="line-content">{{ line }}</span>
+                    </div>
+                    {% endfor %}
+                    {% if hunk.type == 'delete' %}
+                    <div class="diff-line diff-empty">
+                        <span class="line-content">&nbsp;</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="resolve-submit">
+        <button type="submit" class="btn btn-primary btn-lg">Apply Merge</button>
+        <a href="{{ url_for('main.index') }}" class="btn btn-outline btn-lg">Cancel</a>
+    </div>
+</form>
+
+<script>
+function selectAll(choice) {
+    document.querySelectorAll('#merge-form input[type="radio"][value="' + choice + '"]').forEach(function(radio) {
+        radio.checked = true;
+    });
+}
+</script>
+{% endblock %}

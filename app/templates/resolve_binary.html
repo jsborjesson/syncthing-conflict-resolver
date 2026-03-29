@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Resolve Binary: {{ conflict.display_name }} - Syncthing Conflict Resolver{% endblock %}
+
+{% block content %}
+<div class="resolve-header">
+    <h2>Resolve Binary File: {{ conflict.display_name }}</h2>
+    <p class="resolve-meta">
+        Directory: <code>{{ conflict.display_dir }}</code> |
+        Conflict from device <code>{{ conflict.device_id }}</code>
+        {% if conflict.conflict_date %}
+        on {{ conflict.conflict_date.strftime('%Y-%m-%d %H:%M:%S') }}
+        {% endif %}
+    </p>
+</div>
+
+<div class="binary-info">
+    <p>This is a binary file. Side-by-side text diff is not available.</p>
+    <p>Choose which version to keep:</p>
+</div>
+
+<div class="binary-actions">
+    <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=conflict.id) }}" class="inline-form">
+        <div class="binary-choice">
+            <h3>Keep Original</h3>
+            <p>Keep the current file and delete the conflict copy.</p>
+            <button type="submit" class="btn btn-primary">Keep Original</button>
+        </div>
+    </form>
+
+    <form method="post" action="{{ url_for('main.do_keep_conflict', conflict_id=conflict.id) }}" class="inline-form">
+        <div class="binary-choice">
+            <h3>Keep Conflict</h3>
+            <p>Replace the original with the conflict version.</p>
+            <button type="submit" class="btn btn-primary">Keep Conflict</button>
+        </div>
+    </form>
+</div>
+
+<div class="resolve-submit">
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline btn-lg">Cancel</a>
+</div>
+{% endblock %}

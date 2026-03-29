@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Conflicts - Syncthing Conflict Resolver{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <h2>Conflicts Found: <span id="conflict-count">{{ conflicts|length }}</span></h2>
+    <button hx-get="{{ url_for('main.index') }}"
+            hx-target="#conflict-list"
+            hx-swap="innerHTML"
+            class="btn btn-secondary">
+        Refresh
+    </button>
+</div>
+
+<div id="conflict-list">
+    {% include "partials/conflict_list.html" %}
+</div>
+{% endblock %}

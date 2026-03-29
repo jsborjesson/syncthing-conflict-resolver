@@ -1,0 +1,176 @@
+"""Tests for the conflict file scanner."""
+
+import os
+import tempfile
+
+from app.scanner import (
+    find_conflict_by_id,
+    is_text_file,
+    parse_conflict_filename,
+    scan_folder,
+)
+
+
+class TestParseConflictFilename:
+    def test_standard_conflict_with_extension(self):
+        result = parse_conflict_filename(
+            "notes.sync-conflict-20231215-140530-ABCDEFG.txt"
+        )
+        assert result is not None
+        assert result["original_name"] == "notes.txt"
+        assert result["device_id"] == "ABCDEFG"
+        assert result["conflict_date"].year == 2023
+        assert result["conflict_date"].month == 12
+        assert result["conflict_date"].day == 15
+
+    def test_conflict_without_extension(self):
+        result = parse_conflict_filename(
+            "Makefile.sync-conflict-20231215-140530-ABCDEFG"
+        )
+        assert result is not None
+        assert result["original_name"] == "Makefile"
+
+    def test_non_conflict_file_returns_none(self):
+        assert parse_conflict_filename("notes.txt") is None
+        assert parse_conflict_filename("readme.md") is None
+        assert parse_conflict_filename("") is None
+
+    def test_conflict_with_dots_in_basename(self):
+        result = parse_conflict_filename(
+            "my.config.file.sync-conflict-20231215-140530-ABCDEFG.yaml"
+        )
+        assert result is not None
+        assert result["original_name"] == "my.config.file.yaml"
+
+
+class TestIsTextFile:
+    def test_utf8_text_file(self):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
+            f.write("Hello, world!\nLine two.\n")
+            path = f.name
+        try:
+            assert is_text_file(path) is True
+        finally:
+            os.unlink(path)
+
+    def test_binary_file_with_null_bytes(self):
+        with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+            f.write(b"\x00\x01\x02\xff\xfe")
+            path = f.name
+        try:
+            assert is_text_file(path) is False
+        finally:
+            os.unlink(path)
+
+    def test_empty_file_is_text(self):
+        with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as f:
+            path = f.name
+        try:
+            assert is_text_file(path) is True
+        finally:
+            os.unlink(path)
+
+    def test_nonexistent_file_is_not_text(self):
+        assert is_text_file("/tmp/does-not-exist-12345") is False
+
+
+def _create_test_folder(tmpdir):
+    """Helper: create a folder with original files and conflict files."""
+    # Original files
+    orig = os.path.join(tmpdir, "notes.txt")
+    with open(orig, "w") as f:
+        f.write("original content\n")
+
+    # Conflict file for notes.txt
+    conflict = os.path.join(
+        tmpdir, "notes.sync-conflict-20231215-140530-ABCDEFG.txt"
+    )
+    with open(conflict, "w") as f:
+        f.write("conflict content\n")
+
+    # A subdirectory with another conflict
+    subdir = os.path.join(tmpdir, "subdir")
+    os.makedirs(subdir)
+    orig2 = os.path.join(subdir, "data.csv")
+    with open(orig2, "w") as f:
+        f.write("a,b,c\n")
+    conflict2 = os.path.join(
+        subdir, "data.sync-conflict-20231210-090000-XYZ1234.csv"
+    )
+    with open(conflict2, "w") as f:
+        f.write("x,y,z\n")
+
+    # A regular file that is NOT a conflict
+    regular = os.path.join(tmpdir, "readme.md")
+    with open(regular, "w") as f:
+        f.write("# Readme\n")
+
+    return tmpdir
+
+
+class TestScanFolder:
+    def test_finds_conflict_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results = scan_folder(tmpdir)
+            assert len(results) == 2
+
+    def test_conflict_has_correct_original_path(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results = scan_folder(tmpdir)
+            originals = {r.relative_original for r in results}
+            assert "notes.txt" in originals
+            assert os.path.join("subdir", "data.csv") in originals
+
+    def test_sorted_newest_first(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results = scan_folder(tmpdir)
+            # 20231215 is newer than 20231210
+            assert results[0].relative_original == "notes.txt"
+
+    def test_original_exists_flag(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results = scan_folder(tmpdir)
+            for r in results:
+                assert r.original_exists is True
+
+    def test_text_detection(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results = scan_folder(tmpdir)
+            for r in results:
+                assert r.is_text is True
+
+    def test_empty_folder_returns_empty(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            results = scan_folder(tmpdir)
+            assert results == []
+
+    def test_conflict_has_stable_id(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            results1 = scan_folder(tmpdir)
+            results2 = scan_folder(tmpdir)
+            assert results1[0].id == results2[0].id
+            assert results1[0].id != results1[1].id
+
+
+class TestFindConflictById:
+    def test_finds_existing_conflict(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            all_conflicts = scan_folder(tmpdir)
+            target = all_conflicts[0]
+            found = find_conflict_by_id(tmpdir, target.id)
+            assert found is not None
+            assert found.id == target.id
+            assert found.relative_original == target.relative_original
+
+    def test_returns_none_for_unknown_id(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            found = find_conflict_by_id(tmpdir, "nonexistent1234")
+            assert found is None
