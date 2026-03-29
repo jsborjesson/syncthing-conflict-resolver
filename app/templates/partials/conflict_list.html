@@ -14,7 +14,12 @@
     <tbody>
         {% for c in conflicts %}
         <tr>
-            <td class="file-name">{{ c.display_name }}</td>
+            <td class="file-name">
+                {{ c.display_name }}
+                {% if sibling_counts[c.id] > 1 %}
+                <span class="badge badge-warning">{{ sibling_counts[c.id] }} conflicts</span>
+                {% endif %}
+            </td>
             <td class="file-dir">{{ c.display_dir }}</td>
             <td>{{ c.conflict_date.strftime('%Y-%m-%d %H:%M:%S') if c.conflict_date else 'Unknown' }}</td>
             <td><code>{{ c.device_id }}</code></td>

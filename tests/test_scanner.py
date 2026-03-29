@@ -4,6 +4,7 @@ import os
 import tempfile
 
 from app.scanner import (
+    count_siblings,
     find_conflict_by_id,
     is_text_file,
     parse_conflict_filename,
@@ -174,3 +175,53 @@ class TestFindConflictById:
             _create_test_folder(tmpdir)
             found = find_conflict_by_id(tmpdir, "nonexistent1234")
             assert found is None
+
+
+class TestCountSiblings:
+    def test_single_conflict_returns_one(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _create_test_folder(tmpdir)
+            conflicts = scan_folder(tmpdir)
+            # notes.txt has 1 conflict, data.csv has 1 conflict
+            for c in conflicts:
+                assert count_siblings(conflicts, c) == 1
+
+    def test_multiple_conflicts_same_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Original file
+            orig = os.path.join(tmpdir, "notes.txt")
+            with open(orig, "w") as f:
+                f.write("original\n")
+            # Two conflict files for the same original
+            c1 = os.path.join(
+                tmpdir, "notes.sync-conflict-20231215-140530-ABCDEFG.txt"
+            )
+            with open(c1, "w") as f:
+                f.write("conflict 1\n")
+            c2 = os.path.join(
+                tmpdir, "notes.sync-conflict-20240101-120000-XYZ7890.txt"
+            )
+            with open(c2, "w") as f:
+                f.write("conflict 2\n")
+
+            conflicts = scan_folder(tmpdir)
+            assert len(conflicts) == 2
+            for c in conflicts:
+                assert count_siblings(conflicts, c) == 2
+
+    def test_different_files_not_counted_as_siblings(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Two different original files, each with one conflict
+            for name in ["a.txt", "b.txt"]:
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write("orig\n")
+                conflict_name = name.replace(
+                    ".txt", ".sync-conflict-20231215-140530-ABCDEFG.txt"
+                )
+                with open(os.path.join(tmpdir, conflict_name), "w") as f:
+                    f.write("conflict\n")
+
+            conflicts = scan_folder(tmpdir)
+            assert len(conflicts) == 2
+            for c in conflicts:
+                assert count_siblings(conflicts, c) == 1

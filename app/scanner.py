@@ -142,3 +142,14 @@ def find_conflict_by_id(
         if conflict.id == conflict_id:
             return conflict
     return None
+
+
+def count_siblings(
+    conflicts: list[ConflictInfo], conflict: ConflictInfo
+) -> int:
+    """Count how many conflicts exist for the same original file."""
+    return sum(
+        1
+        for c in conflicts
+        if c.relative_original == conflict.relative_original
+    )

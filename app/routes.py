@@ -12,7 +12,7 @@ from flask import (
 
 from .differ import compute_diff
 from .resolver import keep_conflict, keep_original, resolve_hunks
-from .scanner import find_conflict_by_id, scan_folder
+from .scanner import count_siblings, find_conflict_by_id, scan_folder
 
 bp = Blueprint("main", __name__)
 
@@ -22,10 +22,17 @@ def index():
     """List all conflicts found in the configured folder."""
     folder = current_app.config["SCR_FOLDER"]
     conflicts = scan_folder(folder)
+    sibling_counts = {c.id: count_siblings(conflicts, c) for c in conflicts}
     is_htmx = request.headers.get("HX-Request") == "true"
     if is_htmx:
-        return render_template("partials/conflict_list.html", conflicts=conflicts)
-    return render_template("index.html", conflicts=conflicts)
+        return render_template(
+            "partials/conflict_list.html",
+            conflicts=conflicts,
+            sibling_counts=sibling_counts,
+        )
+    return render_template(
+        "index.html", conflicts=conflicts, sibling_counts=sibling_counts
+    )
 
 
 @bp.route("/resolve/<conflict_id>")
@@ -62,12 +69,16 @@ def resolve(conflict_id):
 
     hunks = compute_diff(original_content, conflict_content)
 
+    all_conflicts = scan_folder(folder)
+    sibling_count = count_siblings(all_conflicts, conflict)
+
     return render_template(
         "resolve.html",
         conflict=conflict,
         hunks=hunks,
         original_content=original_content,
         conflict_content=conflict_content,
+        sibling_count=sibling_count,
     )
 
 

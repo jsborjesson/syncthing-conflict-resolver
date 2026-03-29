@@ -243,6 +243,12 @@ footer {
     color: var(--warning);
 }
 
+.badge-warning {
+    background: var(--diff-modified-bg);
+    color: var(--warning);
+    text-transform: none;
+}
+
 /* === Empty State === */
 .empty-state {
     text-align: center;
@@ -308,8 +314,13 @@ footer {
     color: var(--text-muted);
 }
 
-.diff-col-header:first-child {
+.diff-col-header-original {
     border-right: 1px solid var(--border);
+    border-bottom: 3px solid var(--diff-deleted-border);
+}
+
+.diff-col-header-conflict {
+    border-bottom: 3px solid var(--diff-added-border);
 }
 
 .diff-hunk {
@@ -365,9 +376,14 @@ footer {
     line-height: 1.4;
 }
 
-.diff-modified {
-    background: var(--diff-modified-bg);
-    border-left: 3px solid var(--diff-modified-border);
+.diff-original-changed {
+    background: var(--diff-deleted-bg);
+    border-left: 3px solid var(--diff-deleted-border);
+}
+
+.diff-conflict-changed {
+    background: var(--diff-added-bg);
+    border-left: 3px solid var(--diff-added-border);
 }
 
 .diff-added {
@@ -384,11 +400,32 @@ footer {
     background: var(--diff-empty-bg);
 }
 
-.diff-inline {
-    background: rgba(243, 156, 18, 0.35);
+.diff-inline-original {
+    background: rgba(231, 76, 60, 0.35);
     border-radius: 2px;
     padding: 0 1px;
     color: inherit;
+}
+
+.diff-inline-conflict {
+    background: rgba(46, 204, 113, 0.35);
+    border-radius: 2px;
+    padding: 0 1px;
+    color: inherit;
+}
+
+/* === Selection feedback === */
+.hunk-selected-original .diff-col-conflict {
+    opacity: 0.4;
+}
+
+.hunk-selected-conflict .diff-col-original {
+    opacity: 0.4;
+}
+
+.hunk-selected-both .diff-col-original,
+.hunk-selected-both .diff-col-conflict {
+    opacity: 1;
 }
 
 .line-content {

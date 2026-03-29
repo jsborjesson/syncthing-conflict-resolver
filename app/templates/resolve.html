@@ -14,6 +14,13 @@
     </p>
 </div>
 
+{% if sibling_count > 1 %}
+<div class="flash flash-warning">
+    This file has <strong>{{ sibling_count }} conflicts</strong>. Resolve them one at a time, newest first.
+    After resolving this one, return to the list for the next.
+</div>
+{% endif %}
+
 <div class="resolve-quick-actions">
     <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=conflict.id) }}" class="inline-form">
         <button type="submit" class="btn btn-secondary">Keep Entire Original</button>
@@ -28,24 +35,24 @@
 <form method="post" action="{{ url_for('main.do_merge', conflict_id=conflict.id) }}" id="merge-form">
     <div class="diff-container">
         <div class="diff-header-row">
-            <div class="diff-col-header">Original (current file)</div>
-            <div class="diff-col-header">Conflict (from other device)</div>
+            <div class="diff-col-header diff-col-header-original">Original (current file)</div>
+            <div class="diff-col-header diff-col-header-conflict">Conflict (from other device)</div>
         </div>
 
         {% for hunk in hunks %}
-        <div class="diff-hunk {% if hunk.type != 'equal' %}diff-hunk-changed{% endif %}" data-hunk-index="{{ hunk.index }}">
+        <div class="diff-hunk {% if hunk.type != 'equal' %}diff-hunk-changed hunk-selected-original{% endif %}" data-hunk-index="{{ hunk.index }}">
             {% if hunk.type != 'equal' %}
             <div class="hunk-controls">
                 <label class="hunk-choice">
-                    <input type="radio" name="hunk_{{ hunk.index }}" value="original" checked>
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="original" checked onchange="updateHunkSelection(this)">
                     Keep Original
                 </label>
                 <label class="hunk-choice">
-                    <input type="radio" name="hunk_{{ hunk.index }}" value="conflict">
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="conflict" onchange="updateHunkSelection(this)">
                     Keep Conflict
                 </label>
                 <label class="hunk-choice">
-                    <input type="radio" name="hunk_{{ hunk.index }}" value="both">
+                    <input type="radio" name="hunk_{{ hunk.index }}" value="both" onchange="updateHunkSelection(this)">
                     Keep Both
                 </label>
             </div>
@@ -54,7 +61,7 @@
             <div class="diff-row">
                 <div class="diff-col diff-col-original">
 {%- for line in hunk.original_lines %}
-<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][0] %}{% if changed %}<mark class="diff-inline">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
+<div class="diff-line {% if hunk.type == 'replace' %}diff-original-changed{% elif hunk.type == 'delete' %}diff-deleted{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][0] %}{% if changed %}<mark class="diff-inline-original">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
 {%- endfor %}
 {%- if hunk.type == 'insert' %}
 <div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
@@ -62,7 +69,7 @@
                 </div>
                 <div class="diff-col diff-col-conflict">
 {%- for line in hunk.conflict_lines %}
-<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][1] %}{% if changed %}<mark class="diff-inline">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
+<div class="diff-line {% if hunk.type == 'replace' %}diff-conflict-changed{% elif hunk.type == 'insert' %}diff-added{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][1] %}{% if changed %}<mark class="diff-inline-conflict">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
 {%- endfor %}
 {%- if hunk.type == 'delete' %}
 <div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
@@ -80,9 +87,16 @@
 </form>
 
 <script>
+function updateHunkSelection(radio) {
+    var hunk = radio.closest('.diff-hunk');
+    hunk.classList.remove('hunk-selected-original', 'hunk-selected-conflict', 'hunk-selected-both');
+    hunk.classList.add('hunk-selected-' + radio.value);
+}
+
 function selectAll(choice) {
     document.querySelectorAll('#merge-form input[type="radio"][value="' + choice + '"]').forEach(function(radio) {
         radio.checked = true;
+        updateHunkSelection(radio);
     });
 }
 </script>

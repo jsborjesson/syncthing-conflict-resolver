@@ -136,3 +136,49 @@ class TestResolveRoute:
         with open(orig) as f:
             content = f.read()
         assert "LINE TWO" in content
+
+
+@pytest.fixture
+def multi_conflict_folder():
+    """Create a temp folder with multiple conflicts for the same file."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        orig = os.path.join(tmpdir, "notes.txt")
+        with open(orig, "w") as f:
+            f.write("original\n")
+        c1 = os.path.join(
+            tmpdir, "notes.sync-conflict-20231215-140530-ABCDEFG.txt"
+        )
+        with open(c1, "w") as f:
+            f.write("conflict 1\n")
+        c2 = os.path.join(
+            tmpdir, "notes.sync-conflict-20240101-120000-XYZ7890.txt"
+        )
+        with open(c2, "w") as f:
+            f.write("conflict 2\n")
+        yield tmpdir
+
+
+@pytest.fixture
+def multi_app(multi_conflict_folder):
+    test_config = TestConfig()
+    test_config.SCR_FOLDER = multi_conflict_folder
+    return create_app(test_config)
+
+
+@pytest.fixture
+def multi_client(multi_app):
+    return multi_app.test_client()
+
+
+class TestMultiConflict:
+    def test_resolve_shows_sibling_warning(self, multi_client, multi_conflict_folder):
+        conflicts = scan_folder(multi_conflict_folder)
+        cid = conflicts[0].id
+        response = multi_client.get(f"/resolve/{cid}")
+        assert response.status_code == 200
+        assert b"2 conflicts" in response.data
+
+    def test_index_shows_sibling_count(self, multi_client):
+        response = multi_client.get("/")
+        assert response.status_code == 200
+        assert b"2 conflicts" in response.data
