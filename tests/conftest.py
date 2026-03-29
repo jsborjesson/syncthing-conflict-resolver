@@ -159,6 +159,23 @@ def kdbx_base_dir():
         "conflict": mtime_conf,
     }
 
+    # --- Subgroup pair (entries inside nested groups) ---
+    subgroup_orig = os.path.join(tmpdir, "subgroup_orig.kdbx")
+    kp = _create_fast_db(subgroup_orig)
+    social = kp.add_group(kp.root_group, "Social")
+    kp.add_entry(social, title="Twitter", username="user1", password="pass1")
+    _save_fast(kp)
+    subgroup_conf = os.path.join(tmpdir, "subgroup_conf.kdbx")
+    shutil.copy2(subgroup_orig, subgroup_conf)
+    kp = _open_fast(subgroup_conf)
+    entry = kp.find_entries(title="Twitter", first=True)
+    entry.password = "newpass"
+    _save_fast(kp)
+    bases["subgroup_pair"] = {
+        "original": subgroup_orig,
+        "conflict": subgroup_conf,
+    }
+
     # --- Route test folder (uses real password — created once) ---
     route_dir = os.path.join(tmpdir, "route_base")
     os.makedirs(route_dir)

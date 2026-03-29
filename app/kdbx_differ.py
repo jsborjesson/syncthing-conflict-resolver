@@ -10,7 +10,7 @@ from pykeepass import PyKeePass
 def _entry_to_dict(entry) -> dict:
     """Extract comparable fields from a pykeepass Entry."""
     group_path = "/".join(
-        g.name for g in entry.group.path if g.name
+        g for g in entry.group.path if g
     ) if entry.group else ""
     return {
         "uuid": str(entry.uuid),

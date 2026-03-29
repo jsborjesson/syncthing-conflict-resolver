@@ -61,3 +61,16 @@ class TestCompareModified:
         mod = result["modified"][0]
         assert mod["original"]["mtime"] is not None
         assert mod["conflict"]["mtime"] is not None
+
+
+class TestCompareSubgroup:
+    def test_entry_in_subgroup_has_group_path(self, kdbx_base_dir):
+        pair = kdbx_base_dir["subgroup_pair"]
+        result = compare_databases(
+            pair["original"], pair["conflict"], transformed_key=_TEST_TK
+        )
+        assert len(result["modified"]) == 1
+        mod = result["modified"][0]
+        assert mod["original"]["group_path"] == "Social"
+        assert mod["conflict"]["group_path"] == "Social"
+        assert "password" in mod["changed_fields"]
