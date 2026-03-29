@@ -20,12 +20,6 @@ PORT="${2:-$PORT}"
 echo "Building container image..."
 podman build -t "$IMAGE_NAME" "$SCRIPT_DIR"
 
-echo ""
-echo "Starting Syncthing Conflict Resolver"
-echo "  Folder: $FOLDER"
-echo "  URL:    http://127.0.0.1:$PORT"
-echo ""
-
 exec podman run --rm \
     -p "127.0.0.1:${PORT}:${PORT}" \
     -v "${FOLDER}:/data:z" \

@@ -2,6 +2,7 @@
 """Entry point for the Syncthing Conflict Resolver."""
 
 import argparse
+import logging
 import os
 import secrets
 import sys
@@ -49,10 +50,18 @@ def main():
 
     app = create_app()
 
-    print(f"Syncthing Conflict Resolver")
-    print(f"  Scanning folder: {folder}")
-    print(f"  Listening on:    http://{args.host}:{args.port}")
-    print()
+    print(f"\nSyncthing Conflict Resolver", flush=True)
+    print(f"  Scanning: {folder}", flush=True)
+    print(f"  URL:      http://{args.host}:{args.port}\n", flush=True)
+
+    if not args.debug:
+        # Suppress Flask/Werkzeug startup banners.
+        # Flask's show_server_banner uses click.echo (not logging).
+        import flask.cli
+        flask.cli.show_server_banner = lambda *_a, **_kw: None
+        # Werkzeug's log_startup and dev warning use the werkzeug logger.
+        # Must set level before werkzeug's _log() caches it at INFO.
+        logging.getLogger("werkzeug").setLevel(logging.WARNING)
 
     app.run(host=args.host, port=args.port, debug=args.debug)
 
