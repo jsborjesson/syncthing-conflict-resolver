@@ -1,6 +1,6 @@
 """Tests for KeePass database diffing."""
 
-from tests.conftest import _TEST_TK
+from tests.conftest_kdbx import _TEST_TK
 
 from app.kdbx_differ import compare_databases
 

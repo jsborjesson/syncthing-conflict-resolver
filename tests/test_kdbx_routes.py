@@ -7,7 +7,7 @@ import tempfile
 import pytest
 from pykeepass import PyKeePass
 
-from tests.conftest import TEST_PASSWORD
+from tests.conftest_kdbx import TEST_PASSWORD
 
 from app import create_app
 from app.config import Config
@@ -130,3 +130,98 @@ class TestKdbxMergeRoute:
             data={"password": ""},
         )
         assert response.status_code == 302
+
+
+@pytest.fixture
+def multi_kdbx_folder(kdbx_base_dir):
+    """Copy the multi-conflict route folder to a fresh temp dir."""
+    src = kdbx_base_dir["multi_route_folder"]
+    tmpdir = tempfile.mkdtemp(prefix="scr-multi-kdbx-")
+    for name in os.listdir(src):
+        shutil.copy2(os.path.join(src, name), os.path.join(tmpdir, name))
+    yield tmpdir
+    shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+@pytest.fixture
+def multi_kdbx_app(multi_kdbx_folder):
+    test_config = TestConfig()
+    test_config.SCR_FOLDER = multi_kdbx_folder
+    return create_app(test_config)
+
+
+@pytest.fixture
+def multi_kdbx_client(multi_kdbx_app):
+    return multi_kdbx_app.test_client()
+
+
+class TestKdbxSequentialResolve:
+    def test_merge_redirects_to_next_kdbx_sibling(
+        self, multi_kdbx_client, multi_kdbx_folder
+    ):
+        conflicts = scan_folder(multi_kdbx_folder)
+        kdbx_conflicts = sorted(
+            [c for c in conflicts if c.is_kdbx],
+            key=lambda c: c.conflict_date,
+            reverse=True,
+        )
+        assert len(kdbx_conflicts) == 2
+        newest = kdbx_conflicts[0]
+        older = kdbx_conflicts[1]
+
+        orig_path = os.path.join(multi_kdbx_folder, "passwords.kdbx")
+        kp = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github_uuid = str(kp.find_entries(title="GitHub", first=True).uuid)
+
+        response = multi_kdbx_client.post(
+            f"/resolve-kdbx/{newest.id}/merge",
+            data={
+                "password": TEST_PASSWORD,
+                f"entry_{github_uuid}": "conflict",
+            },
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+        # Should redirect to the unlock page for the next sibling
+        assert f"/resolve-kdbx/{older.id}" in response.headers["Location"]
+
+    def test_merge_last_sibling_redirects_to_index(
+        self, multi_kdbx_client, multi_kdbx_folder
+    ):
+        conflicts = scan_folder(multi_kdbx_folder)
+        kdbx_conflicts = sorted(
+            [c for c in conflicts if c.is_kdbx],
+            key=lambda c: c.conflict_date,
+            reverse=True,
+        )
+        newest = kdbx_conflicts[0]
+        older = kdbx_conflicts[1]
+
+        orig_path = os.path.join(multi_kdbx_folder, "passwords.kdbx")
+        kp = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github_uuid = str(kp.find_entries(title="GitHub", first=True).uuid)
+
+        # Resolve first (newest)
+        multi_kdbx_client.post(
+            f"/resolve-kdbx/{newest.id}/merge",
+            data={
+                "password": TEST_PASSWORD,
+                f"entry_{github_uuid}": "original",
+            },
+        )
+
+        # Re-read the uuid from the now-modified db
+        kp = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github_uuid = str(kp.find_entries(title="GitHub", first=True).uuid)
+
+        # Resolve second (older) — should redirect to index
+        response = multi_kdbx_client.post(
+            f"/resolve-kdbx/{older.id}/merge",
+            data={
+                "password": TEST_PASSWORD,
+                f"entry_{github_uuid}": "original",
+            },
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+        assert response.headers["Location"] == "/"

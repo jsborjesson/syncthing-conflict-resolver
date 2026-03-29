@@ -171,14 +171,68 @@ def multi_client(multi_app):
 
 
 class TestMultiConflict:
-    def test_resolve_shows_sibling_warning(self, multi_client, multi_conflict_folder):
+    def test_resolve_shows_sibling_progress(self, multi_client, multi_conflict_folder):
         conflicts = scan_folder(multi_conflict_folder)
         cid = conflicts[0].id
         response = multi_client.get(f"/resolve/{cid}")
         assert response.status_code == 200
-        assert b"2 conflicts" in response.data
+        assert b"1 of 2" in response.data
 
-    def test_index_shows_sibling_count(self, multi_client):
+    def test_index_shows_grouped_row_with_count(self, multi_client):
         response = multi_client.get("/")
         assert response.status_code == 200
+        # Should show "2 conflicts" badge in a single grouped row
         assert b"2 conflicts" in response.data
+        # notes.txt should appear only once (grouped), not twice
+        assert response.data.count(b"notes.txt") == 1
+
+    def test_keep_original_redirects_to_next_sibling(
+        self, multi_client, multi_conflict_folder
+    ):
+        conflicts = scan_folder(multi_conflict_folder)
+        # conflicts[0] is newest (2024-01-01), conflicts[1] is older (2023-12-15)
+        newest = conflicts[0]
+        older = conflicts[1]
+        response = multi_client.post(
+            f"/resolve/{newest.id}/keep-original", follow_redirects=False
+        )
+        assert response.status_code == 302
+        assert f"/resolve/{older.id}" in response.headers["Location"]
+
+    def test_keep_conflict_redirects_to_next_sibling(
+        self, multi_client, multi_conflict_folder
+    ):
+        conflicts = scan_folder(multi_conflict_folder)
+        newest = conflicts[0]
+        older = conflicts[1]
+        response = multi_client.post(
+            f"/resolve/{newest.id}/keep-conflict", follow_redirects=False
+        )
+        assert response.status_code == 302
+        assert f"/resolve/{older.id}" in response.headers["Location"]
+
+    def test_merge_redirects_to_next_sibling(
+        self, multi_client, multi_conflict_folder
+    ):
+        conflicts = scan_folder(multi_conflict_folder)
+        newest = conflicts[0]
+        older = conflicts[1]
+        response = multi_client.post(
+            f"/resolve/{newest.id}/merge",
+            data={"hunk_1": "original"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+        assert f"/resolve/{older.id}" in response.headers["Location"]
+
+    def test_resolving_last_sibling_redirects_to_index(
+        self, multi_client, multi_conflict_folder
+    ):
+        conflicts = scan_folder(multi_conflict_folder)
+        # Resolve both, newest first
+        multi_client.post(f"/resolve/{conflicts[0].id}/keep-original")
+        response = multi_client.post(
+            f"/resolve/{conflicts[1].id}/keep-original", follow_redirects=False
+        )
+        assert response.status_code == 302
+        assert response.headers["Location"] == "/"

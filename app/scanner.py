@@ -157,3 +157,66 @@ def count_siblings(
         for c in conflicts
         if c.relative_original == conflict.relative_original
     )
+
+
+@dataclass
+class ConflictGroup:
+    """A group of conflicts that all share the same original file."""
+
+    relative_original: str
+    display_name: str
+    display_dir: str
+    is_kdbx: bool
+    is_text: bool
+    original_exists: bool
+    conflicts: list[ConflictInfo]
+
+
+def group_conflicts(conflicts: list[ConflictInfo]) -> list[ConflictGroup]:
+    """Group conflicts by their original file.
+
+    Returns a list of ConflictGroup, each containing all conflicts for
+    one original file.  Groups are sorted by the newest conflict date
+    (descending).  Conflicts within each group are also newest-first
+    (preserving the order from scan_folder).
+    """
+    buckets: dict[str, list[ConflictInfo]] = {}
+    for c in conflicts:
+        buckets.setdefault(c.relative_original, []).append(c)
+
+    groups = []
+    for rel_orig, members in buckets.items():
+        first = members[0]
+        groups.append(ConflictGroup(
+            relative_original=rel_orig,
+            display_name=first.display_name,
+            display_dir=first.display_dir,
+            is_kdbx=first.is_kdbx,
+            is_text=first.is_text,
+            original_exists=first.original_exists,
+            conflicts=members,
+        ))
+
+    groups.sort(
+        key=lambda g: g.conflicts[0].conflict_date or datetime.min,
+        reverse=True,
+    )
+    return groups
+
+
+def find_next_sibling(
+    root_folder: str, resolved_conflict: ConflictInfo
+) -> Optional[ConflictInfo]:
+    """After resolving a conflict, find the next sibling for the same file.
+
+    Re-scans the folder and returns the newest remaining conflict that
+    shares the same original file (excluding the one just resolved),
+    or None if no siblings remain.
+    """
+    remaining = scan_folder(root_folder)
+    siblings = [
+        c for c in remaining
+        if c.relative_original == resolved_conflict.relative_original
+        and c.relative_conflict != resolved_conflict.relative_conflict
+    ]
+    return siblings[0] if siblings else None

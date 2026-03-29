@@ -14,6 +14,12 @@
     </p>
 </div>
 
+{% if sibling_count > 1 %}
+<div class="flash flash-info">
+    Resolving conflict <strong>{{ sibling_index }} of {{ sibling_count }}</strong> for this file (newest first).
+</div>
+{% endif %}
+
 <div class="binary-info">
     {% if conflict.is_kdbx %}
     <p>This is a KeePass database. You can compare entries between the two versions.</p>

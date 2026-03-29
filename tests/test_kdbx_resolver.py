@@ -5,7 +5,7 @@ import shutil
 
 from pykeepass import PyKeePass
 
-from tests.conftest import _TEST_TK, copy_pair_to_tmpdir
+from tests.conftest_kdbx import _TEST_TK, copy_pair_to_tmpdir
 
 from app.kdbx_resolver import merge_databases
 

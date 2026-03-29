@@ -14,9 +14,30 @@ from .differ import compute_diff
 from .kdbx_differ import compare_databases
 from .kdbx_resolver import merge_databases
 from .resolver import keep_conflict, keep_original, resolve_hunks
-from .scanner import count_siblings, find_conflict_by_id, scan_folder
+from .scanner import (
+    count_siblings,
+    find_conflict_by_id,
+    find_next_sibling,
+    group_conflicts,
+    scan_folder,
+)
 
 bp = Blueprint("main", __name__)
+
+
+def _resolve_url_for(conflict):
+    """Return the appropriate resolve URL for a conflict."""
+    if conflict.is_kdbx:
+        return url_for("main.resolve_kdbx", conflict_id=conflict.id)
+    return url_for("main.resolve", conflict_id=conflict.id)
+
+
+def _redirect_after_resolve(folder, resolved_conflict):
+    """Redirect to next sibling conflict, or index if none remain."""
+    nxt = find_next_sibling(folder, resolved_conflict)
+    if nxt is not None:
+        return redirect(_resolve_url_for(nxt))
+    return redirect(url_for("main.index"))
 
 
 @bp.route("/")
@@ -24,17 +45,14 @@ def index():
     """List all conflicts found in the configured folder."""
     folder = current_app.config["SCR_FOLDER"]
     conflicts = scan_folder(folder)
-    sibling_counts = {c.id: count_siblings(conflicts, c) for c in conflicts}
+    groups = group_conflicts(conflicts)
     is_htmx = request.headers.get("HX-Request") == "true"
     if is_htmx:
         return render_template(
             "partials/conflict_list.html",
-            conflicts=conflicts,
-            sibling_counts=sibling_counts,
+            groups=groups,
         )
-    return render_template(
-        "index.html", conflicts=conflicts, sibling_counts=sibling_counts
-    )
+    return render_template("index.html", groups=groups)
 
 
 @bp.route("/resolve/<conflict_id>")
@@ -54,9 +72,20 @@ def resolve(conflict_id):
 
     if not conflict.is_text:
         # For binary files, only offer keep-original / keep-conflict
+        all_conflicts = scan_folder(folder)
+        sibling_count = count_siblings(all_conflicts, conflict)
+        siblings = [
+            c for c in all_conflicts
+            if c.relative_original == conflict.relative_original
+        ]
+        sibling_index = next(
+            (i + 1 for i, c in enumerate(siblings) if c.id == conflict.id), 1
+        )
         return render_template(
             "resolve_binary.html",
             conflict=conflict,
+            sibling_count=sibling_count,
+            sibling_index=sibling_index,
         )
 
     # Read file contents
@@ -73,6 +102,14 @@ def resolve(conflict_id):
 
     all_conflicts = scan_folder(folder)
     sibling_count = count_siblings(all_conflicts, conflict)
+    # Determine this conflict's position among its siblings (newest=1)
+    siblings = [
+        c for c in all_conflicts
+        if c.relative_original == conflict.relative_original
+    ]
+    sibling_index = next(
+        (i + 1 for i, c in enumerate(siblings) if c.id == conflict.id), 1
+    )
 
     return render_template(
         "resolve.html",
@@ -81,6 +118,7 @@ def resolve(conflict_id):
         original_content=original_content,
         conflict_content=conflict_content,
         sibling_count=sibling_count,
+        sibling_index=sibling_index,
     )
 
 
@@ -98,8 +136,9 @@ def do_keep_original(conflict_id):
         flash(f"Kept original: {conflict.display_name}", "success")
     except (ValueError, OSError) as e:
         flash(f"Error: {e}", "error")
+        return redirect(url_for("main.index"))
 
-    return redirect(url_for("main.index"))
+    return _redirect_after_resolve(folder, conflict)
 
 
 @bp.route("/resolve/<conflict_id>/keep-conflict", methods=["POST"])
@@ -116,8 +155,9 @@ def do_keep_conflict(conflict_id):
         flash(f"Kept conflict version: {conflict.display_name}", "success")
     except (ValueError, OSError) as e:
         flash(f"Error: {e}", "error")
+        return redirect(url_for("main.index"))
 
-    return redirect(url_for("main.index"))
+    return _redirect_after_resolve(folder, conflict)
 
 
 @bp.route("/resolve/<conflict_id>/merge", methods=["POST"])
@@ -162,8 +202,9 @@ def do_merge(conflict_id):
         flash(f"Merged: {conflict.display_name}", "success")
     except (ValueError, OSError) as e:
         flash(f"Error: {e}", "error")
+        return redirect(url_for("main.index"))
 
-    return redirect(url_for("main.index"))
+    return _redirect_after_resolve(folder, conflict)
 
 
 # === KeePass KDBX routes ===
@@ -208,12 +249,20 @@ def resolve_kdbx_unlock(conflict_id):
 
     all_conflicts = scan_folder(folder)
     sibling_count = count_siblings(all_conflicts, conflict)
+    siblings = [
+        c for c in all_conflicts
+        if c.relative_original == conflict.relative_original
+    ]
+    sibling_index = next(
+        (i + 1 for i, c in enumerate(siblings) if c.id == conflict.id), 1
+    )
 
     return render_template(
         "resolve_kdbx.html",
         conflict=conflict,
         diff=diff,
         sibling_count=sibling_count,
+        sibling_index=sibling_index,
     )
 
 
@@ -249,5 +298,6 @@ def resolve_kdbx_merge(conflict_id):
         flash(f"Merged KeePass database: {conflict.display_name}", "success")
     except Exception as e:
         flash(f"Merge failed: {e}", "error")
+        return redirect(url_for("main.index"))
 
-    return redirect(url_for("main.index"))
+    return _redirect_after_resolve(folder, conflict)

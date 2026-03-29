@@ -15,9 +15,8 @@
 </div>
 
 {% if sibling_count > 1 %}
-<div class="flash flash-warning">
-    This file has <strong>{{ sibling_count }} conflicts</strong>. Resolve them one at a time, newest first.
-    After resolving this one, return to the list for the next.
+<div class="flash flash-info">
+    Resolving conflict <strong>{{ sibling_index }} of {{ sibling_count }}</strong> for this file (newest first).
 </div>
 {% endif %}
 

@@ -1,48 +1,54 @@
-{% if conflicts %}
+{% if groups %}
 <table class="conflict-table">
     <thead>
         <tr>
             <th>File</th>
             <th>Directory</th>
-            <th>Conflict Date</th>
-            <th>Device</th>
+            <th>Conflicts</th>
             <th>Type</th>
-            <th>Size</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
-        {% for c in conflicts %}
+        {% for g in groups %}
         <tr>
             <td class="file-name">
-                {{ c.display_name }}
-                {% if sibling_counts[c.id] > 1 %}
-                <span class="badge badge-warning">{{ sibling_counts[c.id] }} conflicts</span>
+                {{ g.display_name }}
+                {% if g.conflicts|length > 1 %}
+                <span class="badge badge-warning">{{ g.conflicts|length }} conflicts</span>
                 {% endif %}
             </td>
-            <td class="file-dir">{{ c.display_dir }}</td>
-            <td>{{ c.conflict_date.strftime('%Y-%m-%d %H:%M:%S') if c.conflict_date else 'Unknown' }}</td>
-            <td><code>{{ c.device_id }}</code></td>
+            <td class="file-dir">{{ g.display_dir }}</td>
             <td>
-                {% if c.is_kdbx %}
+                {% if g.conflicts|length == 1 %}
+                {{ g.conflicts[0].conflict_date.strftime('%Y-%m-%d %H:%M:%S') if g.conflicts[0].conflict_date else 'Unknown' }}
+                <code>{{ g.conflicts[0].device_id }}</code>
+                {% else %}
+                {{ g.conflicts[-1].conflict_date.strftime('%Y-%m-%d') if g.conflicts[-1].conflict_date else '?' }}
+                &ndash;
+                {{ g.conflicts[0].conflict_date.strftime('%Y-%m-%d') if g.conflicts[0].conflict_date else '?' }}
+                {% endif %}
+            </td>
+            <td>
+                {% if g.is_kdbx %}
                 <span class="badge badge-kdbx">KeePass</span>
-                {% elif c.is_text %}
+                {% elif g.is_text %}
                 <span class="badge badge-text">Text</span>
                 {% else %}
                 <span class="badge badge-binary">Binary</span>
                 {% endif %}
             </td>
-            <td>{{ "%.1f KB"|format(c.file_size / 1024) }}</td>
             <td class="actions">
-                {% if c.is_kdbx and c.original_exists %}
-                <a href="{{ url_for('main.resolve_kdbx', conflict_id=c.id) }}" class="btn btn-primary btn-sm">Resolve Entries</a>
-                {% elif c.is_text and c.original_exists %}
-                <a href="{{ url_for('main.resolve', conflict_id=c.id) }}" class="btn btn-primary btn-sm">Resolve</a>
+                {% set first = g.conflicts[0] %}
+                {% if g.is_kdbx and g.original_exists %}
+                <a href="{{ url_for('main.resolve_kdbx', conflict_id=first.id) }}" class="btn btn-primary btn-sm">Resolve Entries</a>
+                {% elif g.is_text and g.original_exists %}
+                <a href="{{ url_for('main.resolve', conflict_id=first.id) }}" class="btn btn-primary btn-sm">Resolve</a>
                 {% endif %}
-                <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=c.id) }}" class="inline-form">
+                <form method="post" action="{{ url_for('main.do_keep_original', conflict_id=first.id) }}" class="inline-form">
                     <button type="submit" class="btn btn-outline btn-sm" title="Keep original, delete conflict">Keep Original</button>
                 </form>
-                <form method="post" action="{{ url_for('main.do_keep_conflict', conflict_id=c.id) }}" class="inline-form">
+                <form method="post" action="{{ url_for('main.do_keep_conflict', conflict_id=first.id) }}" class="inline-form">
                     <button type="submit" class="btn btn-outline btn-sm" title="Replace original with conflict">Keep Conflict</button>
                 </form>
             </td>

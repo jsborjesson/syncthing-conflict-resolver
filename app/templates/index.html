@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="toolbar">
-    <h2>Conflicts Found: <span id="conflict-count">{{ conflicts|length }}</span></h2>
+    <h2>Conflicts Found: <span id="conflict-count">{{ groups|map(attribute='conflicts')|map('length')|sum }}</span></h2>
     <button hx-get="{{ url_for('main.index') }}"
             hx-target="#conflict-list"
             hx-swap="innerHTML"
