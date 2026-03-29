@@ -384,6 +384,13 @@ footer {
     background: var(--diff-empty-bg);
 }
 
+.diff-inline {
+    background: rgba(243, 156, 18, 0.35);
+    border-radius: 2px;
+    padding: 0 1px;
+    color: inherit;
+}
+
 .line-content {
     display: block;
     overflow-x: auto;

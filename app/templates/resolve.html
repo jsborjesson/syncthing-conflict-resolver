@@ -54,7 +54,7 @@
             <div class="diff-row">
                 <div class="diff-col diff-col-original">
 {%- for line in hunk.original_lines %}
-<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}"><span class="line-content">{{ line }}</span></div>
+<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][0] %}{% if changed %}<mark class="diff-inline">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
 {%- endfor %}
 {%- if hunk.type == 'insert' %}
 <div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
@@ -62,7 +62,7 @@
                 </div>
                 <div class="diff-col diff-col-conflict">
 {%- for line in hunk.conflict_lines %}
-<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}"><span class="line-content">{{ line }}</span></div>
+<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}"><span class="line-content">{% if hunk.inline_diff is defined %}{% for text, changed in hunk.inline_diff[loop.index0][1] %}{% if changed %}<mark class="diff-inline">{{ text|e }}</mark>{% else %}{{ text|e }}{% endif %}{% endfor %}{% else %}{{ line }}{% endif %}</span></div>
 {%- endfor %}
 {%- if hunk.type == 'delete' %}
 <div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
