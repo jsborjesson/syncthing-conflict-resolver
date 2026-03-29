@@ -176,12 +176,12 @@
     {% endif %}
 
     <div class="kdbx-merge-submit">
-        <div class="form-group">
+        <div class="form-group" id="password-group">
             <label for="merge-password">Re-enter master password to apply merge</label>
             <input type="password" id="merge-password" name="password" required class="form-input">
         </div>
         <div class="form-actions">
-            <button type="submit" class="btn btn-primary btn-lg">Apply Merge</button>
+            <button type="submit" id="merge-submit-btn" class="btn btn-primary btn-lg">Apply Merge</button>
             <a href="{{ url_for('main.index') }}" class="btn btn-outline btn-lg">Cancel</a>
         </div>
     </div>
@@ -202,6 +202,45 @@ function togglePassword(btn) {
         mask.hidden = false;
         btn.textContent = 'show';
     }
+}
+
+var MUTATING = ['conflict', 'add', 'delete'];
+function updatePasswordVisibility() {
+    var form = document.getElementById('kdbx-merge-form');
+    if (!form) return;
+    var radios = form.querySelectorAll('input[type="radio"]:checked');
+    var needsPassword = false;
+    for (var i = 0; i < radios.length; i++) {
+        if (MUTATING.indexOf(radios[i].value) !== -1) {
+            needsPassword = true;
+            break;
+        }
+    }
+    var pwGroup = document.getElementById('password-group');
+    var pwInput = document.getElementById('merge-password');
+    var submitBtn = document.getElementById('merge-submit-btn');
+    if (pwGroup) {
+        pwGroup.style.display = needsPassword ? '' : 'none';
+    }
+    if (pwInput) {
+        if (needsPassword) {
+            pwInput.setAttribute('required', '');
+        } else {
+            pwInput.removeAttribute('required');
+            pwInput.value = '';
+        }
+    }
+    if (submitBtn) {
+        submitBtn.textContent = needsPassword ? 'Apply Merge' : 'Delete Conflict File';
+    }
+}
+
+var form = document.getElementById('kdbx-merge-form');
+if (form) {
+    form.addEventListener('change', function(e) {
+        if (e.target.type === 'radio') updatePasswordVisibility();
+    });
+    updatePasswordVisibility();
 }
 </script>
 {% endblock %}

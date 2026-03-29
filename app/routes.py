@@ -1,5 +1,7 @@
 """Flask routes for the Syncthing Conflict Resolver."""
 
+import os
+
 from flask import (
     Blueprint,
     current_app,
@@ -266,6 +268,9 @@ def resolve_kdbx_unlock(conflict_id):
     )
 
 
+_MUTATING_ACTIONS = frozenset({"conflict", "add", "delete"})
+
+
 @bp.route("/resolve-kdbx/<conflict_id>/merge", methods=["POST"])
 def resolve_kdbx_merge(conflict_id):
     """Apply KDBX merge choices."""
@@ -275,11 +280,6 @@ def resolve_kdbx_merge(conflict_id):
         flash("Conflict not found.", "warning")
         return redirect(url_for("main.index"))
 
-    password = request.form.get("password", "")
-    if not password:
-        flash("Password is required to apply merge.", "error")
-        return redirect(url_for("main.resolve_kdbx", conflict_id=conflict_id))
-
     # Parse choices: entry_<uuid>=original|conflict|add|delete|keep|skip
     choices = {}
     for key, value in request.form.items():
@@ -288,16 +288,32 @@ def resolve_kdbx_merge(conflict_id):
             if value in ("original", "conflict", "add", "delete", "keep", "skip"):
                 choices[uuid_str] = value
 
-    try:
-        merge_databases(
-            conflict.original_path,
-            conflict.conflict_path,
-            password,
-            choices,
-        )
-        flash(f"Merged KeePass database: {conflict.display_name}", "success")
-    except Exception as e:
-        flash(f"Merge failed: {e}", "error")
-        return redirect(url_for("main.index"))
+    needs_merge = any(v in _MUTATING_ACTIONS for v in choices.values())
+
+    if needs_merge:
+        password = request.form.get("password", "")
+        if not password:
+            flash("Password is required to apply merge.", "error")
+            return redirect(url_for("main.resolve_kdbx", conflict_id=conflict_id))
+
+        try:
+            merge_databases(
+                conflict.original_path,
+                conflict.conflict_path,
+                password,
+                choices,
+            )
+            flash(f"Merged KeePass database: {conflict.display_name}", "success")
+        except Exception as e:
+            flash(f"Merge failed: {e}", "error")
+            return redirect(url_for("main.index"))
+    else:
+        # No mutations — just delete the conflict file, no password needed
+        try:
+            os.remove(conflict.conflict_path)
+            flash(f"Kept original: {conflict.display_name}", "success")
+        except OSError as e:
+            flash(f"Error: {e}", "error")
+            return redirect(url_for("main.index"))
 
     return _redirect_after_resolve(folder, conflict)

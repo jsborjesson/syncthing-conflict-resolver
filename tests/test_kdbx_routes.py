@@ -123,13 +123,53 @@ class TestKdbxMergeRoute:
 
         assert not os.path.exists(conf_path)
 
-    def test_merge_without_password_redirects(self, kdbx_client, kdbx_folder):
+    def test_merge_without_password_redirects_when_mutation(
+        self, kdbx_client, kdbx_folder
+    ):
         cid = _get_kdbx_conflict_id(kdbx_folder)
+        orig_path = os.path.join(kdbx_folder, "passwords.kdbx")
+        kp = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github_uuid = str(kp.find_entries(title="GitHub", first=True).uuid)
         response = kdbx_client.post(
             f"/resolve-kdbx/{cid}/merge",
-            data={"password": ""},
+            data={"password": "", f"entry_{github_uuid}": "conflict"},
         )
         assert response.status_code == 302
+        # Should redirect back to unlock page (password required for mutation)
+        assert f"/resolve-kdbx/{cid}" in response.headers["Location"]
+
+    def test_all_original_merge_without_password_succeeds(
+        self, kdbx_client, kdbx_folder
+    ):
+        cid = _get_kdbx_conflict_id(kdbx_folder)
+        orig_path = os.path.join(kdbx_folder, "passwords.kdbx")
+        kp = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github_uuid = str(kp.find_entries(title="GitHub", first=True).uuid)
+
+        conf_path = os.path.join(
+            kdbx_folder, "passwords.sync-conflict-20240101-120000-ABCDEFG.kdbx"
+        )
+        kp_conf = PyKeePass(conf_path, password=TEST_PASSWORD)
+        new_uuid = str(kp_conf.find_entries(title="NewSite", first=True).uuid)
+
+        # All choices are no-ops — no password needed
+        response = kdbx_client.post(
+            f"/resolve-kdbx/{cid}/merge",
+            data={
+                "password": "",
+                f"entry_{github_uuid}": "original",
+                f"entry_{new_uuid}": "skip",
+            },
+        )
+        assert response.status_code == 302
+
+        # Original should be unchanged
+        kp_result = PyKeePass(orig_path, password=TEST_PASSWORD)
+        github = kp_result.find_entries(title="GitHub", first=True)
+        assert github.password == "pass1"
+
+        # Conflict file should be deleted
+        assert not os.path.exists(conf_path)
 
 
 @pytest.fixture
