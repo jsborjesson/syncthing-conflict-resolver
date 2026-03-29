@@ -53,28 +53,20 @@
 
             <div class="diff-row">
                 <div class="diff-col diff-col-original">
-                    {% for line in hunk.original_lines %}
-                    <div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}">
-                        <span class="line-content">{{ line }}</span>
-                    </div>
-                    {% endfor %}
-                    {% if hunk.type == 'insert' %}
-                    <div class="diff-line diff-empty">
-                        <span class="line-content">&nbsp;</span>
-                    </div>
-                    {% endif %}
+{%- for line in hunk.original_lines %}
+<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'delete' %}diff-deleted{% endif %}"><span class="line-content">{{ line }}</span></div>
+{%- endfor %}
+{%- if hunk.type == 'insert' %}
+<div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
+{%- endif %}
                 </div>
                 <div class="diff-col diff-col-conflict">
-                    {% for line in hunk.conflict_lines %}
-                    <div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}">
-                        <span class="line-content">{{ line }}</span>
-                    </div>
-                    {% endfor %}
-                    {% if hunk.type == 'delete' %}
-                    <div class="diff-line diff-empty">
-                        <span class="line-content">&nbsp;</span>
-                    </div>
-                    {% endif %}
+{%- for line in hunk.conflict_lines %}
+<div class="diff-line {% if hunk.type == 'replace' %}diff-modified{% elif hunk.type == 'insert' %}diff-added{% endif %}"><span class="line-content">{{ line }}</span></div>
+{%- endfor %}
+{%- if hunk.type == 'delete' %}
+<div class="diff-line diff-empty"><span class="line-content">&nbsp;</span></div>
+{%- endif %}
                 </div>
             </div>
         </div>

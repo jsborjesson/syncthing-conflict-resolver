@@ -360,10 +360,9 @@ footer {
 }
 
 .diff-line {
-    padding: 1px 1rem;
+    padding: 0 0.75rem;
     white-space: pre;
-    min-height: 1.5em;
-    line-height: 1.5;
+    line-height: 1.4;
 }
 
 .diff-modified {
