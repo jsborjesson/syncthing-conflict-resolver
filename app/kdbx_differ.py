@@ -34,8 +34,9 @@ def _diff_fields(original: dict, conflict: dict) -> list[str]:
 def compare_databases(
     original_path: str,
     conflict_path: str,
-    password: str,
+    password: str | None = None,
     keyfile: str | None = None,
+    transformed_key: bytes | None = None,
 ) -> dict:
     """Compare two KDBX databases entry by entry.
 
@@ -45,8 +46,13 @@ def compare_databases(
       - modified: list of dicts with uuid, original, conflict, changed_fields
       - unchanged: count of identical entries
     """
-    kp_orig = PyKeePass(original_path, password=password, keyfile=keyfile)
-    kp_conf = PyKeePass(conflict_path, password=password, keyfile=keyfile)
+    kw = {"keyfile": keyfile}
+    if transformed_key is not None:
+        kw["transformed_key"] = transformed_key
+    else:
+        kw["password"] = password
+    kp_orig = PyKeePass(original_path, **kw)
+    kp_conf = PyKeePass(conflict_path, **kw)
 
     orig_entries = {str(e.uuid): e for e in kp_orig.entries or []}
     conf_entries = {str(e.uuid): e for e in kp_conf.entries or []}

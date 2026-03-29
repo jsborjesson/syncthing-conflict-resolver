@@ -13,9 +13,10 @@ from pykeepass import PyKeePass
 def merge_databases(
     original_path: str,
     conflict_path: str,
-    password: str,
-    choices: dict[str, str],
+    password: str | None = None,
+    choices: dict[str, str] | None = None,
     keyfile: str | None = None,
+    transformed_key: bytes | None = None,
 ) -> None:
     """Apply merge choices and save the result.
 
@@ -29,8 +30,14 @@ def merge_databases(
 
     Writes the merged result to original_path, deletes conflict_path.
     """
-    kp_orig = PyKeePass(original_path, password=password, keyfile=keyfile)
-    kp_conf = PyKeePass(conflict_path, password=password, keyfile=keyfile)
+    choices = choices or {}
+    kw = {"keyfile": keyfile}
+    if transformed_key is not None:
+        kw["transformed_key"] = transformed_key
+    else:
+        kw["password"] = password
+    kp_orig = PyKeePass(original_path, **kw)
+    kp_conf = PyKeePass(conflict_path, **kw)
 
     conf_entries = {str(e.uuid): e for e in kp_conf.entries or []}
 
@@ -74,7 +81,7 @@ def merge_databases(
         elif action == "skip":
             continue
 
-    kp_orig.save()
+    kp_orig.save(transformed_key=transformed_key)
     os.remove(conflict_path)
 
 
